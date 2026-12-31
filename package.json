@@ -1,0 +1,1 @@
+{"name":"herd-tracker","private":true,"version":"1.0.0","scripts":{"build":"esbuild store.src.js --bundle --minify --format=iife --target=safari15 --outfile=store.js"},"dependencies":{"dexie":"^4.4.7","dexie-cloud-addon":"^4.4.16"},"devDependencies":{"esbuild":"^0.28.2"}}

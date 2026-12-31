@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Herd">
+<meta name="theme-color" content="#2a211b">
+<title>Whitetail herd tracker</title>
+<style>
+@font-face{font-family:Oswald;src:url(oswald.woff2) format("woff2");font-weight:200 700}
+:root{color-scheme:dark;--bg:#2a211b;--panel:#392d25;--line:#6b5748;--ink:#fbf4ea;--soft:#d6c6b5;--main:#ffd21f;--dark:#1b1410;--river:#86c5df}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.b,.n{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600}
+header{padding:20px 16px 14px;max-width:1500px;margin:auto}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.05;margin:0 0 6px}
+p{margin:0;color:var(--soft);max-width:68ch}
+main{max-width:1500px;margin:auto;padding:0 16px 32px;display:grid;gap:18px}
+@media(min-width:1080px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
+.wrap{position:relative}
+#view{overflow:auto;border-radius:8px;background:#000;max-height:78vh;overscroll-behavior:contain;cursor:grab}
+#view.drag{cursor:grabbing;user-select:none}
+#map{position:relative}
+#map img{display:block;width:100%;height:100%;pointer-events:none}
+#map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.b{--s:22px;position:absolute;width:var(--s);height:var(--s);min-height:0;margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);padding:0;border-radius:50%;border:1.5px solid var(--dark);background:#fff;color:var(--dark);font-size:12px;line-height:1;touch-action:manipulation}
+.b::after{content:"";position:absolute;inset:-3px}
+@media(pointer:coarse){.b{--s:26px;font-size:13px}}
+.b:hover:not(:disabled){border-color:var(--dark);background:var(--river)}
+.b[aria-pressed=true]{background:var(--main);box-shadow:0 0 0 2px var(--dark),0 0 0 3.5px var(--main);z-index:2}
+.b.hi{outline:4px solid var(--river);outline-offset:4px;z-index:3}
+.zoom{display:flex;gap:6px;align-items:center;margin-bottom:8px;color:var(--soft)}
+.zoom button{width:44px;padding:0;font-size:22px}
+.count{display:flex;align-items:baseline;gap:10px}
+.count .n{font-size:56px;line-height:1;color:var(--main)}
+#hint{margin:4px 0 14px;min-height:1.5em}
+h2{font-size:20px;margin:0 0 8px}
+#chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-bottom:14px}
+#chips button{padding:0;font-weight:600}
+#chips [aria-pressed=true]{background:var(--main);color:var(--dark);border-color:var(--main)}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+#save{margin-top:12px;font-size:15px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:520px;margin-top:14px}
+.modes button{padding:0 6px}
+.modes [aria-pressed=true]{background:var(--ink);color:var(--dark);border-color:var(--ink);font-weight:600}
+.b.done{background:#7fd08a}#chips .done{background:#24502c;border-color:#7fd08a}
+.b.main.done{background:var(--main)}
+.log .b.main{background:var(--main)}.log .b.main,.log .b[aria-pressed=true]{box-shadow:none}
+.log #chips .main{border-color:var(--main);color:var(--main)}
+.b.tent::before{content:"";position:absolute;left:50%;top:-9px;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom:9px solid var(--river);filter:drop-shadow(0 0 1px #000)}
+#chips .tent{box-shadow:inset 0 -4px var(--river)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.stats .n{display:block;font-size:34px;line-height:1.1}.stats span{color:var(--soft);font-size:15px;line-height:1.25}.stats .n{color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;color:var(--soft);margin-bottom:12px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-2px}
+#next{display:grid;gap:6px;margin-bottom:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 12px}
+.row b{flex:none}
+.row small{text-align:right;color:var(--soft);font-size:15px}
+[hidden]{display:none!important}
+dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(480px,100%);max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#000a}
+@media(max-width:600px){dialog{margin:auto 0 0;max-width:100%;width:100%;border-radius:14px 14px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.top h2{font-size:28px;margin:0}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 48px 40px 48px;align-items:center;gap:6px;padding:4px 0}
+.step button{padding:0;font-size:22px}.step output{text-align:center;font-size:22px;font-weight:600}
+dialog h3{font-size:17px;margin:12px 0 2px}
+#warn{color:var(--main);margin:8px 0;font-size:16px}#warn:empty{display:none}
+label{display:block}input[type=text]{font:inherit;width:100%;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 12px;margin:4px 0 10px}
+.go{background:var(--main);color:var(--dark);border-color:var(--main);font-weight:600;flex:1}
+.go:hover:not(:disabled){background:#ffe066}
+#past{display:grid;gap:8px}.v{background:var(--panel);border-radius:8px;padding:8px 12px}.v p{color:var(--ink)}.v .act{margin-top:6px}
+.pin{position:absolute;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0;background:none;z-index:4;pointer-events:none}
+.pin:hover:not(:disabled){border:0}
+.pin svg{position:static!important;width:28px!important;height:28px!important;display:block;margin:auto;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}
+.tents .pin{pointer-events:auto}.pin.sel svg{width:38px!important;height:38px!important}.pin.sel{z-index:6}
+.tents .b{pointer-events:none;opacity:.8;z-index:1}.tents #view{cursor:crosshair}
+.hide .pin{display:none}.hide .b.tent::before{display:none}
+#rings{z-index:0}
+.zoom{flex-wrap:wrap}.chk{display:flex;align-items:center;gap:8px;min-height:44px;margin-left:auto;color:var(--ink);cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--river)}
+#tinfo{background:var(--panel);border-radius:8px;padding:12px;margin-bottom:14px;display:grid;gap:8px}#tinfo p{color:var(--ink)}#tinfo .bad{color:var(--main)}
+#tlist{display:grid;gap:6px;margin-bottom:14px}
+@media(max-width:600px){
+header{padding:12px 16px 8px}h1{font-size:26px;margin:0}#lead{display:none}
+#view{max-height:58vh;max-height:58dvh}main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.modes{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:none;margin:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--dark);border-top:1px solid var(--line)}
+.modes button{min-height:50px;font-size:16px}
+button,label{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}}
+body{padding-top:env(safe-area-inset-top,0px);min-height:100vh}
+#bk{margin-top:20px}#bk p{margin-bottom:8px}textarea{font:16px/1.4 inherit;width:100%;min-height:88px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+</style></head><body>
+<header><h1>Whitetail herd tracker</h1>
+<p id="lead"></p>
+<div class="modes"><button id="mlog">Log visits</button><button id="mtents">Place tents</button><button id="mpick">Pick mains</button></div></header>
+<main>
+<div class="wrap"><div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><label class="chk" for="show"><input type="checkbox" id="show" checked>Show tents</label></div>
+<div id="view" tabindex="0" aria-label="Map of Askiy Ridge, scrollable"><div id="map"><img src="map-clean.jpg" alt="Northern Askiy Ridge map"><svg aria-hidden="true"></svg></div></div></div>
+<section aria-label="Your picks">
+<div id="logp"><div class="stats"><div><b class="n" id="sd"></b><span>exteriors done</span></div><div><b class="n" id="st"></b><span>tents placed</span></div><div><b class="n" id="s3"></b><span>level 3s at mains</span></div></div>
+<div class="key"><span><i style="background:var(--main)"></i>Main</span><span><i style="background:#fff"></i>Exterior</span><span><i style="background:#7fd08a"></i>Exterior done</span><span><i style="background:var(--river);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Tent</span></div>
+<h2>Next in your rotation</h2><div id="next"></div></div>
+<div id="tentp" hidden><h2 id="th"></h2><div id="tinfo"></div><h2>Your tents</h2><div id="tlist"></div></div>
+<div id="pickp"><div class="count"><span class="n" id="num">0</span><span id="rest">mains, 36 exteriors</span></div>
+<p id="hint" aria-live="polite"></p></div>
+<div id="chipp"><h2>All 36 zones</h2><div id="chips"></div></div>
+<div class="act" id="pacts"><button id="undo">Undo</button><button id="clear">Clear all</button><button id="copy">Copy picks</button></div>
+<p id="save" role="status">Loading your saved zones…</p>
+<div id="bk"><h2>Sync</h2><p id="smsg" role="status">Sign in with the same email on your phone and Mac to keep them in sync.</p><div class="act" style="margin-bottom:18px"><button id="sbtn">Sign in to sync</button></div><h2>Backup</h2>
+<div class="act"><button id="bcopy">Copy backup</button><button id="bopen">Restore</button></div>
+<div id="bform" hidden><label for="btext">Paste a backup here</label><textarea id="btext" autocomplete="off" spellcheck="false"></textarea><button id="bgo">Replace everything on this device</button></div><p id="bmsg" role="status"></p></div>
+</section></main>
+<dialog id="dlg" aria-labelledby="dt"><div class="top"><div><h2 id="dt"></h2><p id="ds"></p></div><button id="dx">Close</button></div>
+<button id="tent" class="row"></button>
+<div id="form"></div><p id="warn" role="status"></p>
+<label for="note">Note</label><input type="text" id="note" maxlength="200" autocomplete="off" placeholder="Big typical at the north bank">
+<div class="act"><button id="same">Same herd as last visit</button><button id="log" class="go">Save visit</button></div>
+<p id="msg" role="status"></p><h3>Past visits</h3><div id="past"></div></dialog>
+<script src="store.js"></script>
+<script>{
+const H0=1252;const Z=[[1196.0,68.0],[1283.2,98.5],[1289.7,118.3],[1433.9,225.7],[1453.6,296.1],[1597.7,386.6],[1489.8,460.2],[1476.4,487.2],[1580.4,513.6],[1198.5,561.4],[1476.9,648.0],[1466.8,701.4],[1403.1,715.0],[372.2,731.9],[1373.1,735.1],[743.4,754.9],[475.9,765.1],[288.4,775.3],[1557.6,791.4],[241.5,791.9],[1102.1,792.5],[1078.4,795.9],[1554.2,805.3],[1102.0,822.6],[1507.5,838.7],[1343.4,872.5],[1370.2,896.0],[599.6,909.1],[1662.0,935.7],[1283.1,942.9],[723.4,982.4],[766.8,992.6],[739.9,1003.0],[1283.1,1010.0],[1360.1,1013.3],[1091.8,1140.5]],W=1780,$=i=>document.getElementById(i),KEY='whitetail-mains';
+const view=$('view'),map=$('map'),svg=map.querySelector('svg:not(#rings)');
+let P=[],sel=null,moving=false,tbusy=false;
+let mode='log',V=[],T={},live=false;
+let stored=new Set(),ops=new Map(),hist=[],ready=false,ref=null,busy=false,zoom=1,failed=false;
+try{zoom=+localStorage.getItem(KEY+'-zoom')||1}catch{}
+const cur=()=>{const s=new Set(stored);ops.forEach((v,k)=>v?s.add(k):s.delete(k));return s};
+const list=s=>[...s].sort((a,b)=>a-b);
+const mk=(i,c)=>{const b=document.createElement('button');b.textContent=i+1;b.className=c;b.setAttribute('aria-label','Zone '+(i+1));b.onclick=()=>mode=='pick'?toggle(i+1):mode=='log'&&open(i+1);return b};
+const badges=Z.map((_,i)=>map.appendChild(mk(i,'b')));
+const chips=Z.map((_,i)=>$('chips').appendChild(mk(i,'')));
+chips.forEach((c,i)=>{for(const[e,v]of[['pointerenter',1],['pointerleave',0],['focus',1],['blur',0]])c.addEventListener(e,()=>badges[i].classList.toggle('hi',!!v))});
+function place(){
+  const base=Math.max(view.clientWidth,760),w=base*zoom,k=w/W,h=H0*k,D=matchMedia('(pointer:coarse)').matches?31:27;
+  map.style.width=w+'px';map.style.height=h+'px';svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  const a=Z.map(([x,y])=>[x*k,y*k]),p=a.map(([x,y])=>[x,y]);
+  for(let t=0;t<400;t++){let m=0;
+    for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++){
+      let dx=p[j][0]-p[i][0],dy=p[j][1]-p[i][1],d=Math.hypot(dx,dy)||.01;
+      if(d<D){const s=(D-d)/2/d;m=1;p[i][0]-=dx*s;p[i][1]-=dy*s;p[j][0]+=dx*s;p[j][1]+=dy*s}}
+    for(const q of p){q[0]=Math.min(w-20,Math.max(20,q[0]));q[1]=Math.min(h-20,Math.max(20,q[1]))}
+    if(!m)break}
+  svg.innerHTML=a.map(([x,y],i)=>Math.hypot(x-p[i][0],y-p[i][1])<3?'':`<path d="M${x} ${y}L${p[i]}" stroke="#1b1410" stroke-width="5"/><path d="M${x} ${y}L${p[i]}" stroke="#fff" stroke-width="2"/><circle cx="${x}" cy="${y}" r="4.5" fill="#86c5df" stroke="#1b1410" stroke-width="1.5"/>`).join('');
+  badges.forEach((b,i)=>{b.style.left=p[i][0]+'px';b.style.top=p[i][1]+'px'});
+  $('zin').disabled=zoom>=4;$('zout').disabled=zoom<=1;
+}
+function setZoom(z){const fx=(view.scrollLeft+view.clientWidth/2)/map.offsetWidth,fy=(view.scrollTop+view.clientHeight/2)/map.offsetHeight;
+  zoom=Math.min(4,Math.max(1,z));place();view.scrollLeft=fx*map.offsetWidth-view.clientWidth/2;view.scrollTop=fy*map.offsetHeight-view.clientHeight/2;try{localStorage.setItem(KEY+'-zoom',zoom)}catch{}}
+$('zin').onclick=()=>setZoom(zoom+.5);$('zout').onclick=()=>setZoom(zoom-.5);
+function draw(){
+  const s=cur(),n=s.size;
+  [badges,chips].forEach(l=>l.forEach((b,i)=>{b.setAttribute('aria-pressed',s.has(i+1));b.disabled=!ready;const e=ST(i+1);b.classList.toggle('main',s.has(i+1));b.classList.toggle('done',mode!='pick'&&e=='done');b.classList.toggle('tent',mode=='log'&&!!T[i+1]&&!near(i+1));if(mode!='pick')b.removeAttribute('aria-pressed');b.setAttribute('aria-label','Zone '+(i+1)+(s.has(i+1)?', main':', exterior')+(mode!='pick'&&e=='done'?', done':'')+(H(i+1)?', tent placed':''))}));
+  tracker(s);
+  $('num').textContent=n;$('rest').textContent=`main${n==1?'':'s'}, ${36-n} exterior${n==35?'':'s'}`;
+  $('hint').textContent=n==0?'Aim for 8 to 10 mains that are open and quick to reach.':n<8?`${8-n} more to reach the suggested 8 to 10.`:n<=10?'That is in the suggested 8 to 10.':`${n-10} over the suggested 8 to 10.`;
+  $('undo').disabled=!ready||!hist.length;$('clear').disabled=!ready||!n;$('copy').disabled=!n;
+}
+const FIELDS=[['l1','Level 1 bucks'],['l2','Level 2 bucks'],['l3','Level 3 bucks'],['does','Does'],['k1','Level 1 bucks'],['k2','Level 2 bucks'],['k3','Level 3 bucks'],['kd','Does']];
+const num=v=>Number.isFinite(v)?Math.min(99,Math.max(0,Math.trunc(v))):0;
+function vs(z){return V.filter(v=>v.z==z)}               // newest first
+function ST(z){const v=vs(z)[0];if(cur().has(z)||!v)return'';return v.l1>0&&!v.l2&&!v.l3?'done':''}
+function ago(t){const m=Math.max(0,(Date.now()-Date.parse(t))/6e4);return!(m>=0)?'':m<1?'just now':m<60?Math.floor(m)+' min ago':m<1440?Math.floor(m/60)+' h ago':Math.floor(m/1440)+' d ago'}
+const herd=v=>`L1: ${v.l1}, L2: ${v.l2}, L3: ${v.l3}, does: ${v.does}`;
+const kills=v=>v.k1+v.k2+v.k3+v.kd;
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const MPP=4.777,RANGE=300;                         // meters per base map pixel; a tent within RANGE serves a zone
+const dist=(p,z)=>Math.round(Math.hypot(p.x-Z[z-1][0],p.y-Z[z-1][1])*MPP);
+const around=p=>Z.map((_,i)=>[i+1,dist(p,i+1)]).sort((a,b)=>a[1]-b[1]);
+function near(z){return P.filter(p=>dist(p,z)<=RANGE).sort((a,b)=>dist(a,z)-dist(b,z))[0]}
+function H(z){return!!T[z]||!!near(z)}
+const SVGN='http://www.w3.org/2000/svg';
+const ringBox=document.createElementNS(SVGN,'svg');ringBox.id='rings';ringBox.setAttribute('aria-hidden','true');ringBox.setAttribute('viewBox',`0 0 ${W} ${H0}`);map.querySelector('img').after(ringBox);
+function pins(){
+  map.querySelectorAll('.pin').forEach(e=>e.remove());
+  P.forEach((p,i)=>{const e=el('button',null,'pin'+(p.id==sel?' sel':''));e.style.left=p.x/W*100+'%';e.style.top=p.y/H0*100+'%';e.setAttribute('aria-label','Tent '+(i+1));e.tabIndex=mode=='tents'?0:-1;
+    e.innerHTML='<svg viewBox="0 0 28 28"><path d="M14 3L26 25H2Z" fill="'+(p.id==sel?'#ffd21f':'#86c5df')+'" stroke="#1b1410" stroke-width="2" stroke-linejoin="round"/><path d="M14 11L19 25H9Z" fill="#1b1410"/></svg>';
+    e.onclick=v=>{v.stopPropagation();if(tbusy||moving)return;sel=sel==p.id?null:p.id;tentUI()};map.append(e)});
+  const q=P.find(p=>p.id==sel),R=m=>m/MPP;
+  ringBox.innerHTML=mode!='tents'?'':Z.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${R(240)}" fill="none" stroke="#86c5df" stroke-opacity=".45" stroke-width="${R(20)}"/>`).join('')+(q?around(q).filter(a=>a[1]<=RANGE).map(([z,d])=>`<line x1="${q.x}" y1="${q.y}" x2="${Z[z-1][0]}" y2="${Z[z-1][1]}" stroke="${d<180?'#ffd21f':'#fff'}" stroke-width="2"/>`).join(''):'');
+}
+function serves(p){const a=around(p).filter(x=>x[1]<=RANGE);return a.length?a.map(([z,d])=>`zone ${z} (${d} m)`).join(', '):`no zone within ${RANGE} m`}
+function show(p){view.scrollTo({left:p.x/W*map.offsetWidth-view.clientWidth/2,top:p.y/H0*map.offsetHeight-view.clientHeight/2})}
+function tentUI(t){
+  pins();if(mode!='tents')return;
+  const q=P.find(p=>p.id==sel),n=P.indexOf(q)+1,box=$('tinfo');if(!q)moving=false;
+  $('th').textContent=q?'Tent '+n:'Place a tent';box.replaceChildren();
+  if(t)box.append(el('p',t));
+  if(q){
+    if(moving)box.append(el('p','Tap the new spot on the map.'));
+    const a=around(q),c=a.filter(x=>x[1]<180);
+    const s='Near '+serves(q)+'.';box.append(el('p',a[0][1]>RANGE?`No zone within ${RANGE} m. The closest is zone ${a[0][0]}, ${a[0][1]} m away.`:s));
+    if(c.length)box.append(el('p',`Too close to zone${c.length>1?'s':''} ${c.map(x=>x[0]).join(', ')}. The video says a tent spooks deer at 180 m.`,'bad'));
+    const r=el('div',null,'act'),m=el('button',moving?'Cancel move':'Move'),x=el('button','Remove'),k=el('button','Done');
+    m.onclick=()=>{moving=!moving;tentUI()};k.onclick=()=>{sel=null;moving=false;tentUI()};
+    x.onclick=async()=>{if(tbusy)return;if(x.textContent=='Remove'){x.textContent='Tap again to remove';return}tbusy=true;x.disabled=true;try{await DB.doc('tents/'+q.id).delete();sel=null;moving=false;tbusy=false;tentUI('Tent removed.')}catch{tbusy=false;tentUI('Could not remove it. Try again.')}};
+    r.append(m,x,k);box.append(r);
+  }else if(!t)box.append(el('p',live?'Tap the map where your tent stands. The blue rings are the 230 to 250 m sweet spot around each zone.':'Your tents have not loaded yet.'));
+  const l=$('tlist');l.replaceChildren();if(!P.length)l.append(el('p','No tents on the map yet.'));
+  P.forEach((p,i)=>{const b=el('button',null,'row');b.append(el('b','Tent '+(i+1)),el('small',serves(p).replace('zone','Zone').replace('no Zone','No zone')));b.onclick=()=>{if(tbusy)return;sel=p.id;moving=false;tentUI();show(p)};l.append(b)});
+}
+async function drop(x,y){
+  if(tbusy)return;if(!live){tentUI('Your tents have not loaded yet, so this one was not saved.');return}
+  tbusy=true;const old=moving&&P.find(p=>p.id==sel),id=old?old.id:DB.collection('tents').doc().id;$('tinfo').replaceChildren(el('p','Saving…'));
+  try{await DB.doc('tents/'+id).set({x:Math.round(x*10)/10,y:Math.round(y*10)/10,at:old?old.at:new Date().toISOString()});sel=id;moving=false;tbusy=false;tentUI()}
+  catch{tbusy=false;tentUI('Could not save the tent. Tap the spot again.')}
+}
+function setMode(m){const was=mode;mode=m;sel=null;moving=false;if(m=='tents'){$('show').checked=true;showT();if(was!=m&&zoom<2)setZoom(2)}draw();tentUI()}
+function showT(){document.body.classList.toggle('hide',!$('show').checked);try{localStorage.setItem(KEY+'-tents',$('show').checked?1:0)}catch{}}
+try{$('show').checked=localStorage.getItem(KEY+'-tents')!=='0'}catch{}
+$('show').onchange=()=>{showT();if(!$('show').checked&&mode=='tents')setMode('log')};
+function tracker(s){
+  document.body.classList.toggle('log',mode!='pick');document.body.classList.toggle('tents',mode=='tents');$('mtents').setAttribute('aria-pressed',mode=='tents');$('tentp').hidden=mode!='tents';$('chipp').hidden=mode=='tents';$('logp').hidden=mode!='log';$('pickp').hidden=$('pacts').hidden=mode!='pick';
+  $('mlog').setAttribute('aria-pressed',mode=='log');$('mpick').setAttribute('aria-pressed',mode=='pick');
+  $('lead').textContent=mode=='tents'?'Tap the map to pin a tent where you placed it. Tap a tent to move or remove it.':mode=='log'?'Tap a zone on the map to log what is there and what you shot.':'Tap a number to make that zone a main. Tap again to turn it back into an exterior.';
+  const ex=36-s.size;let d=0,t3=0;for(let z=1;z<37;z++){if(ST(z)=='done')d++;if(s.has(z))t3+=vs(z)[0]?.l3||0}
+  const tents=Z.map((_,i)=>i+1).filter(H);
+  $('sd').textContent=d+'/'+ex;$('st').textContent=(P.length+tents.filter(z=>!near(z)).length)+'/16';$('s3').textContent=t3;
+  const box=$('next');box.replaceChildren();
+  const q=tents.sort((a,b)=>(Date.parse(vs(a)[0]?.at)||0)-(Date.parse(vs(b)[0]?.at)||0)||a-b);
+  if(ex&&d==ex)box.append(el('p','All exteriors are done. Shoot your stacked level 3s, then rotate mains only.'));
+  if(!q.length)box.append(el('p','Use Place tents to pin your tents on the map. They will line up here, longest wait first.'));
+  q.forEach(z=>{const b=el('button',null,'row'),v=vs(z)[0],dn=ST(z)=='done';b.append(el('b','Zone '+z+(s.has(z)?' (main)':'')),el('small',dn?'Done, move this tent':v?ago(v.at):'Not logged yet'));b.onclick=()=>open(z);box.append(b)});
+}
+const dlg=$('dlg');let oz=0,F={},editing=null;
+const blank=()=>Object.fromEntries(FIELDS.map(([k])=>[k,0]));
+FIELDS.forEach(([k,t],i)=>{if(i==0)$('form').append(el('h3','Bucks and does left when you leave'));if(i==4)$('form').append(el('h3','Shot this visit'));
+  const r=el('div',null,'step'),a=el('button','−'),o=el('output','0'),b=el('button','+');o.id='f-'+k;const what=t+(i>3?' shot':' left');a.setAttribute('aria-label','Fewer '+what);b.setAttribute('aria-label','More '+what);
+  a.onclick=()=>{F[k]=num(F[k]-1);form()};b.onclick=()=>{F[k]=num(F[k]+1);form()};r.append(el('span',t),a,o,b);$('form').append(r)});
+function form(){
+  FIELDS.forEach(([k])=>$('f-'+k).textContent=F[k]);
+  const m=cur().has(oz),w=[],bk=F.k1+F.k2+F.k3,left=F.l1+F.l2+F.l3+F.does,tot=bk+F.kd+vs(oz).filter(v=>v.id!=editing).reduce((a,v)=>a+(!!v.tent==!!H(oz)?kills(v):0),0),cap=H(oz)?15:3;
+  if(!m&&F.k1)w.push('Never shoot level 1s at an exterior.');
+  if(m&&F.k3&&$('sd').textContent!=(36-cur().size)+'/'+(36-cur().size))w.push('Leave level 3s at mains until every exterior is done.');
+  if(bk>2)w.push('More than 2 bucks in a visit can send a respawn to an exterior.');
+  if(tot>=cap&&bk+F.kd)w.push(`${tot} kills logged here ${H(oz)?'with':'without'} a tent. The video says kill ${cap+1} deletes the zone.`);
+  if(left==1)w.push('A herd shot down to 1 animal never respawns.');
+  $('warn').textContent=w.join(' ');
+  $('log').textContent=editing?'Save changes':'Save visit';$('log').disabled=!live;
+}
+function sheet(){
+  if(!oz)return;const m=cur().has(oz),L=vs(oz);
+  $('dt').textContent='Zone '+oz;$('ds').textContent=(m?'Main':'Exterior')+(ST(oz)=='done'?', done: only level 1 bucks left':'');
+  const t=$('tent');t.replaceChildren(el('b','Tent here'),el('small',near(oz)?`On the map, ${dist(near(oz),oz)} m away`:H(oz)?'Yes, tap to remove':'No, tap to add'));t.setAttribute('aria-pressed',!!H(oz));t.disabled=!live;
+  $('same').disabled=!L.length||!!editing;
+  const p=$('past');p.replaceChildren();if(!L.length)p.append(el('p','No visits logged yet.'));
+  L.forEach(v=>{const d=el('div',null,'v');d.append(el('p',new Date(v.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})),el('p','Left: '+herd(v)),el('p','Shot: '+(kills(v)?`L1: ${v.k1}, L2: ${v.k2}, L3: ${v.k3}, does: ${v.kd}`:'none')));
+    if(v.note)d.append(el('p',v.note));const a=el('div',null,'act'),e=el('button','Edit'),x=el('button','Delete');
+    e.onclick=()=>{editing=v.id;FIELDS.forEach(([k])=>F[k]=v[k]);$('note').value=v.note;$('msg').textContent='Editing an earlier visit.';sheet();form();dlg.scrollTop=0};
+    x.onclick=async()=>{if(x.textContent=='Delete'){x.textContent='Tap again to delete';return}x.disabled=true;try{await DB.doc('visits/'+v.id).delete();if(editing==v.id)reset();$('msg').textContent='Visit deleted.'}catch{x.disabled=false;$('msg').textContent='Could not delete. Try again.'}};
+    a.append(e,x);d.append(a);p.append(d)});
+}
+function reset(){editing=null;F=blank();$('note').value='';form();sheet()}
+function open(z){oz=z;$('msg').textContent=live?'':'Your log has not loaded, so visits cannot be saved yet.';reset();if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+$('dx').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{oz=0;editing=null});dlg.addEventListener('click',e=>{if(e.target==dlg){const b=dlg.getBoundingClientRect();if(e.clientY<b.top||e.clientX<b.left||e.clientX>b.right||e.clientY>b.bottom)dlg.close()}});
+$('same').onclick=()=>{const v=vs(oz)[0];if(v){for(const k of['l1','l2','l3','does'])F[k]=v[k];form()}};
+$('tent').onclick=async()=>{const z=oz,pn=near(z);if(pn){dlg.close();setMode('tents');sel=pn.id;tentUI();show(pn);return}const t=$('tent');t.disabled=true;try{await DB.doc('zones/z'+z).set({z,tent:!T[z]})}catch{$('msg').textContent='Could not save the tent. Try again.'}t.disabled=!live};
+let saving=false,newId=null;
+$('log').onclick=async()=>{if(saving||!live)return;saving=true;const b=$('log');b.disabled=true;$('msg').textContent='Saving…';
+  const z=oz,old=V.find(v=>v.id==editing),id=editing||(newId??=DB.collection('visits').doc().id);
+  const d={z,at:old?old.at:new Date().toISOString(),tent:old?!!old.tent:!!H(z),note:$('note').value.trim()};FIELDS.forEach(([k])=>d[k]=num(F[k]));
+  try{await DB.doc('visits/'+id).set(d);newId=null;if(oz==z){reset();$('msg').textContent='Visit saved.'}}catch(e){$('msg').textContent=e?.code=='quota_exceeded'?'Your log is full. Delete old visits first.':'Could not save. Your entries are still here, so try again.'}
+  saving=false;b.disabled=!live};
+for(const m of['log','tents','pick'])$('m'+m).onclick=()=>setMode(m);
+let DB=null;
+function startLog(db){DB=db;let a=0,b=0,c=0;const up=()=>{live=!!(a&&b&&c);draw();if(!tbusy)tentUI();else pins();if(oz){sheet();form()}};
+  const bad=()=>{live=false;say('Your log lost its connection. Reload the page to keep logging.');if(oz){form();$('msg').textContent='Lost the connection. Reload to save.'}};
+  db.collection('visits').onSnapshot(q=>{if(q.metadata?.fromCache&&!a)return;a=1;V=q.docs.map(x=>{const d=x.data(),o={id:x.id,z:d.z,at:String(d.at),tent:!!d.tent,note:String(d.note||'')};FIELDS.forEach(([k])=>o[k]=num(d[k]));return o}).sort((x,y)=>Date.parse(y.at)-Date.parse(x.at));up()},bad);
+  db.collection('zones').onSnapshot(q=>{if(q.metadata?.fromCache&&!b)return;b=1;T={};q.docs.forEach(x=>{const d=x.data();if(d.z>0&&d.z<37)T[d.z]=!!d.tent});up()},bad);
+  db.collection('tents').onSnapshot(q=>{if(q.metadata?.fromCache&&!c)return;c=1;P=q.docs.map(x=>({id:x.id,...x.data()})).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({id:p.id,x:Math.min(W,Math.max(0,p.x)),y:Math.min(H0,Math.max(0,p.y)),at:String(p.at||'')})).sort((x,y)=>x.at<y.at?-1:x.at>y.at?1:0);up()},bad)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({mode,oz,F,editing,note:$('note').value}));
+hot?.ready?.(d=>{if(!d?.mode)return;setMode(d.mode);if(d.oz){open(d.oz);F={...blank(),...d.F};editing=d.editing;$('note').value=d.note||'';form();sheet()}});
+const say=t=>$('save').textContent=t;
+function change(next){const c=cur();for(let i=1;i<=36;i++)if(next.has(i)!=c.has(i))ops.set(i,next.has(i));draw();push()}
+function toggle(i){if(!ready)return;const c=cur();hist.push(new Set(c));c.has(i)?c.delete(i):c.add(i);change(c)}
+$('undo').onclick=()=>{const p=hist.pop();if(p)change(p)};
+$('clear').onclick=()=>{hist.push(cur());change(new Set())};
+$('copy').onclick=async()=>{const t='Main zones: '+list(cur()).join(', ');try{await navigator.clipboard.writeText(t);say('Copied. '+t)}catch{say(t)}};
+function local(){try{localStorage.setItem(KEY,JSON.stringify(list(cur())));say('Saved in this browser only.')}catch{say('Not saved. Use Copy picks before you close this page.')}}
+async function push(){
+  if(!ref){local();return}
+  if(busy)return;busy=true;failed=false;
+  while(ops.size){const sent=new Map(ops),v=list(cur());say('Saving…');
+    try{await ref.set({main:v,savedAt:new Date().toISOString()});stored=new Set(v);sent.forEach((x,k)=>{if(ops.get(k)===x)ops.delete(k)})}
+    catch{failed=true;break}}
+  busy=false;draw();say(failed?'Could not save. Pick again to retry, or use Copy picks.':'Saved.');
+}
+const good=a=>new Set((Array.isArray(a)?a:[]).filter(n=>Number.isInteger(n)&&n>0&&n<37));
+const timer=setTimeout(()=>{if(ready)return;try{stored=good(JSON.parse(localStorage.getItem(KEY)))}catch{}ready=true;draw();say('Your log could not be opened on this device.')},10000);
+(async()=>{
+  const db=await window.claude?.use?.('db');if(!db)return;
+  startLog(db);const r=db.doc('picks/whitetail');
+  r.onSnapshot(s=>{
+    if(s.metadata?.fromCache||busy)return;
+    clearTimeout(timer);const first=!ref;ref=r;stored=good(s.exists?s.data().main:[]);ready=true;draw();
+    if(ops.size)push();else if(first)say('Everything saves on this device.');
+  },()=>{if(ref)say('Lost the connection to your saved picks. Reload to try again.')});
+})().catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});   // refresh the wait times when the app is reopened
+let dn=null;view.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+view.addEventListener('click',e=>{if(mode!='tents'||e.target.closest('button')||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>6)return;const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H0;if(x<0||y<0||x>W||y>H0)return;drop(x,y)});
+let g=null;view.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&!e.target.closest('button'))g=[e.clientX,e.clientY,view.scrollLeft,view.scrollTop],view.classList.add('drag')});
+addEventListener('pointermove',e=>{if(g){view.scrollLeft=g[2]-e.clientX+g[0];view.scrollTop=g[3]-e.clientY+g[1]}});
+addEventListener('pointerup',()=>{g=null;view.classList.remove('drag')});
+let lw=0;const ro=new ResizeObserver(()=>{if(view.clientWidth!=lw){const f=!lw;lw=view.clientWidth;place();if(f)view.scrollLeft=map.offsetWidth}});ro.observe(view);
+place();showT();draw();tentUI();
+$('bcopy').onclick=async()=>{const t=await window.backup.text();try{await navigator.clipboard.writeText(t);$('bmsg').textContent='Backup copied. Paste it somewhere safe, or into Restore on your other device.'}catch{$('bform').hidden=false;$('btext').value=t;$('btext').select();$('bmsg').textContent='Copy the text in the box above.'}};
+$('bopen').onclick=()=>{$('bform').hidden=!$('bform').hidden;$('bmsg').textContent=''};
+$('bgo').onclick=async()=>{try{await window.backup.restore($('btext').value.trim());hist=[];$('btext').value='';$('bform').hidden=true;$('bmsg').textContent='Backup restored.';draw()}catch{$('bmsg').textContent='That is not a herd tracker backup, so nothing changed.'}};
+let signed=false;window.sync.watch(s=>{signed=s.on;$('sbtn').textContent=s.on?'Sign out':'Sign in to sync';
+  $('smsg').textContent=!s.on?'Sign in with the same email on your phone and Mac to keep them in sync.':s.phase=='offline'||s.status=='offline'?'Offline. Your log will sync when you are back online.':s.phase=='error'?'Sync had a problem and will try again. Your log is safe on this device.':s.phase=='pushing'||s.phase=='pulling'?'Syncing…':'Sync is on.'});
+$('sbtn').onclick=async()=>{const b=$('sbtn');if(signed&&b.textContent=='Sign out'){b.textContent='Tap again to sign out';return}b.disabled=true;try{await(signed?window.sync.signOut():window.sync.signIn())}catch{$('smsg').textContent='Sign-in did not finish. Check your connection and try again.'}b.disabled=false};
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}</script></body></html>
