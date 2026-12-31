@@ -147,7 +147,7 @@ main{padding-bottom:calc(var(--tabs) + 24px)}
 <section id="det" aria-label="Your zones">
 <div id="logp"><div class="stats"><div><b class="n" id="sd"></b><span>exteriors done</span></div><div><b class="n" id="st"></b><span>tents placed</span></div><div><b class="n" id="s3"></b><span>level 3s at mains</span></div></div>
 <div class="key"><span><i style="background:var(--main)"></i>Main</span><span><i style="background:#fff"></i>Exterior</span><span><i style="background:var(--hunt)"></i>Shooting down now</span><span><i style="background:#7fd08a"></i>Exterior done</span><span><i style="background:var(--river);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Tent</span></div>
-<h2 id="hh"></h2><div id="hl"></div><h2>Next in your rotation</h2><div id="next"></div></div>
+<h2 id="hh"></h2><div id="hl"></div><h2 id="nh">Next in your rotation</h2><div id="next"></div></div>
 <div id="tentp" hidden><h2 id="th"></h2><div id="tinfo"></div><h2>Your tents</h2><div id="tlist"></div></div>
 <div id="pickp"><div class="count"><span class="n" id="num">0</span><span id="rest">mains, 36 exteriors</span></div>
 <p id="hint" aria-live="polite"></p></div>
@@ -322,10 +322,15 @@ function tracker(s){
   if(!hz.length)hb.append(el('p','No exteriors yet. One shows here when you log a shot there, or when you tap it and choose Shooting down now.'));
   hz.forEach(z=>{const b=el('button',null,'row'),v=vs(z)[0];b.append(el('b','Zone '+z),el('small',v?`Left L1: ${v.l1}, L2: ${v.l2}, L3: ${v.l3}. ${ago(v.at)}`:'Not logged yet'));b.onclick=()=>open(z);hb.append(b)});
   const box=$('next');box.replaceChildren();
-  const q=tents.sort((a,b)=>(Date.parse(vs(a)[0]?.at)||0)-(Date.parse(vs(b)[0]?.at)||0)||a-b);
+  // The rotation is every main plus the exteriors being shot down. Visits logged before the first kill are scouting, so they do not count as a turn.
+  const first=Math.min(...V.filter(v=>kills(v)>0).map(v=>Date.parse(v.at))),on=first<Infinity;
+  const turn=z=>{const t=Date.parse(vs(z)[0]?.at);return t>=first?t:0},inRot=z=>s.has(z)||hunt(z);
+  const q=Z.map((_,i)=>i+1).filter(inRot).sort((a,b)=>turn(a)-turn(b)||a-b),room=Math.min(16-s.size-hz.length,ex-d-hz.length);
+  $('nh').textContent=on?'Next in your rotation':'Your first rotation';
   if(ex&&d==ex)box.append(el('p','All exteriors are done. Shoot your stacked level 3s, then rotate mains only.'));
-  if(!q.length)box.append(el('p','Use Tents to pin your tents on the map. They will line up here, longest wait first.'));
-  q.forEach(z=>{const b=el('button',null,'row'),v=vs(z)[0],dn=ST(z)=='done';b.append(el('b','Zone '+z+(s.has(z)?' (main)':'')),el('small',dn?'Done, move this tent':v?ago(v.at):'Not logged yet'));b.onclick=()=>open(z);box.append(b)});
+  if(live)box.append(el('p',(on?'Longest wait first. ':'You have not logged a kill yet, so nothing has had a turn. ')+`${s.size} main${s.size==1?'':'s'} and ${hz.length} exterior${hz.length==1?'':'s'}.`+(room>0?` You have room for ${room} more exterior${room==1?'':'s'}. Tap one on the map and choose Shooting down now.`:'')));
+  tents.filter(z=>ST(z)=='done'&&!(near(z)&&around(near(z)).some(x=>x[1]<=RANGE&&inRot(x[0])))).forEach(z=>{const b=el('button',null,'row');b.append(el('b','Zone '+z+' is done'),el('small','Move its tent'));b.onclick=()=>open(z);box.append(b)});
+  q.forEach(z=>{const b=el('button',null,'row');b.append(el('b','Zone '+z+(s.has(z)?' (main)':'')),el('small',(turn(z)?ago(vs(z)[0].at):'Not shot yet')+(H(z)?'':', no tent')));b.onclick=()=>open(z);box.append(b)});
 }
 const dlg=$('dlg');let oz=0,F={},editing=null;
 const blank=()=>Object.fromEntries(FIELDS.map(([k])=>[k,0]));
