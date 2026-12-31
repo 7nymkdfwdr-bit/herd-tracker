@@ -1,5 +1,5 @@
 // Network first so updates arrive when online; the saved copy when offline.
-const CACHE = 'herd-v1', FILES = ['./', 'index.html', 'store.js', 'map-clean.jpg', 'oswald.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'herd-v2', FILES = ['./', 'index.html', 'store.js', 'map-clean.jpg', 'oswald.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('herd-') && n != CACHE).map(n => caches.delete(n)))).then(() => clients.claim())));
 addEventListener('fetch', e => {

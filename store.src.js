@@ -31,7 +31,7 @@ window.backup = {
   async restore(t) {
     const b = JSON.parse(t), d = b?.data;
     if (b?.app != 'herd-tracker' || !d || typeof d != 'object' || Array.isArray(d)) throw Error('not a backup');
-    const rows = Object.entries(d).map(([k, v]) => { if (!/^(picks|visits|zones|tents)\/[\w-]+$/.test(k) || !v || typeof v != 'object') throw Error('not a backup'); return { id: key(k), v }; });
+    const rows = Object.entries(d).map(([k, v]) => { if (!/^(picks|visits|zones|tents|kills|greats|prefs)\/[\w-]+$/.test(k) || !v || typeof v != 'object') throw Error('not a backup'); return { id: key(k), v }; });
     await db.transaction('rw', T, async () => { const keep = new Set(rows.map(r => r.id)); await T.bulkDelete((await T.toCollection().primaryKeys()).filter(k => !keep.has(k))); await T.bulkPut(rows); });
   },
 };
