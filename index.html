@@ -146,7 +146,7 @@ main{padding-bottom:calc(var(--tabs) + 24px)}
 <div id="view" tabindex="0" aria-label="Map of Askiy Ridge, scrollable"><div id="map"><img src="map-clean.jpg" alt="Northern Askiy Ridge map"><svg aria-hidden="true"></svg></div></div><p id="up" hidden>Top of game map →</p></div>
 <section id="det" aria-label="Your zones">
 <div id="logp"><div class="stats"><div><b class="n" id="sd"></b><span>exteriors done</span></div><div><b class="n" id="st"></b><span>tents placed</span></div><div><b class="n" id="s3"></b><span>level 3s at mains</span></div></div>
-<div class="key"><span><i style="background:var(--main)"></i>Main</span><span><i style="background:#fff"></i>Exterior</span><span><i style="background:var(--hunt)"></i>Shooting down now</span><span><i style="background:#7fd08a"></i>Exterior done</span><span><i style="background:var(--river);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Tent</span></div>
+<div class="key"><span><i style="background:var(--main)"></i>Main</span><span><i style="background:#fff"></i>Exterior</span><span><i style="background:var(--hunt)"></i>Shooting down now</span><span><i style="background:#7fd08a"></i>Shot down</span><span><i style="background:var(--river);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Tent</span></div>
 <h2 id="hh"></h2><div id="hl"></div><h2 id="nh">Next in your rotation</h2><div id="next"></div></div>
 <div id="tentp" hidden><h2 id="th"></h2><div id="tinfo"></div><h2>Your tents</h2><div id="tlist"></div></div>
 <div id="pickp"><div class="count"><span class="n" id="num">0</span><span id="rest">mains, 36 exteriors</span></div>
@@ -161,6 +161,7 @@ main{padding-bottom:calc(var(--tabs) + 24px)}
 <dialog id="dlg" aria-labelledby="dt"><div class="top"><div><h2 id="dt"></h2><p id="ds"></p></div><button id="dx">Close</button></div>
 <button id="tent" class="row"></button>
 <button id="now" class="row" style="margin-top:6px"></button>
+<button id="down" class="row" style="margin-top:6px"></button>
 <div id="form"></div><p id="warn" role="status"></p>
 <label for="note">Note</label><input type="text" id="note" maxlength="200" autocomplete="off" placeholder="Big typical at the north bank">
 <div class="act"><button id="same">Same herd as last visit</button><button id="log" class="go">Save visit</button></div>
@@ -170,7 +171,7 @@ main{padding-bottom:calc(var(--tabs) + 24px)}
 const H0=1252;const Z=[[1196.0,68.0],[1283.2,98.5],[1289.7,118.3],[1433.9,225.7],[1453.6,296.1],[1597.7,386.6],[1489.8,460.2],[1476.4,487.2],[1580.4,513.6],[1198.5,561.4],[1476.9,648.0],[1466.8,701.4],[1403.1,715.0],[372.2,731.9],[1373.1,735.1],[743.4,754.9],[475.9,765.1],[288.4,775.3],[1557.6,791.4],[241.5,791.9],[1102.1,792.5],[1078.4,795.9],[1554.2,805.3],[1102.0,822.6],[1507.5,838.7],[1343.4,872.5],[1370.2,896.0],[599.6,909.1],[1662.0,935.7],[1283.1,942.9],[723.4,982.4],[766.8,992.6],[739.9,1003.0],[1283.1,1010.0],[1360.1,1013.3],[1091.8,1140.5]],W=1780,$=i=>document.getElementById(i),KEY='whitetail-mains';
 const view=$('view'),map=$('map'),svg=map.querySelector('svg:not(#rings)');
 let P=[],sel=null,moving=false,tbusy=false;
-let mode='log',V=[],T={},N={},live=false;
+let mode='log',V=[],T={},N={},D={},live=false;
 let stored=new Set(),ops=new Map(),hist=[],ready=false,ref=null,busy=false,zoom=1,failed=false;
 try{zoom=+localStorage.getItem(KEY+'-zoom')||1}catch{}
 const cur=()=>{const s=new Set(stored);ops.forEach((v,k)=>v?s.add(k):s.delete(k));return s};
@@ -222,7 +223,8 @@ function draw(){
 const FIELDS=[['l1','Level 1 bucks'],['l2','Level 2 bucks'],['l3','Level 3 bucks'],['does','Does'],['k1','Level 1 bucks'],['k2','Level 2 bucks'],['k3','Level 3 bucks'],['kd','Does']];
 const num=v=>Number.isFinite(v)?Math.min(99,Math.max(0,Math.trunc(v))):0;
 function vs(z){return V.filter(v=>v.z==z)}               // newest first
-function ST(z){const v=vs(z)[0];if(cur().has(z)||!v)return'';return v.l1>0&&!v.l2&&!v.l3?'done':''}
+// D holds zones he marked as shot down by hand. That mark wins over the visit log until he undoes it.
+function ST(z){const v=vs(z)[0];if(cur().has(z))return'';if(D[z])return'done';if(!v)return'';return v.l1>0&&!v.l2&&!v.l3?'done':''}
 function ago(t){const m=Math.max(0,(Date.now()-Date.parse(t))/6e4);return!(m>=0)?'':m<1?'just now':m<60?Math.floor(m)+' min ago':m<1440?Math.floor(m/60)+' h ago':Math.floor(m/1440)+' d ago'}
 const herd=v=>`L1: ${v.l1}, L2: ${v.l2}, L3: ${v.l3}, does: ${v.does}`;
 const kills=v=>v.k1+v.k2+v.k3+v.kd;
@@ -350,8 +352,9 @@ function form(){
 }
 function sheet(){
   if(!oz)return;const m=cur().has(oz),L=vs(oz);
-  $('dt').textContent='Zone '+oz;$('ds').textContent=(m?'Main':'Exterior')+(ST(oz)=='done'?', done: only level 1 bucks left':'');
+  $('dt').textContent='Zone '+oz;$('ds').textContent=(m?'Main':'Exterior')+(ST(oz)!='done'?'':D[oz]?', marked as shot down':', shot down: only level 1 bucks left');
   const t=$('tent');t.replaceChildren(el('b','Tent here'),el('small',near(oz)?`On the map, ${dist(near(oz),oz)} m away`:H(oz)?'Yes, tap to remove':'No, tap to add'));t.setAttribute('aria-pressed',!!H(oz));t.disabled=!live;
+  const x=$('down'),dn=ST(oz)=='done';x.hidden=m;x.disabled=!live||(dn&&!D[oz]);x.setAttribute('aria-pressed',dn);x.replaceChildren(el('b','Shot down'),el('small',D[oz]?'Yes, tap to undo':dn?'Yes, from your last visit':'No, tap to mark'));
   const w=$('now'),on=hunt(oz);w.hidden=m||ST(oz)=='done';w.disabled=!live;w.setAttribute('aria-pressed',on);w.replaceChildren(el('b','Shooting down now'),el('small',on?'Yes, tap to stop':'No, tap to start'));
   $('same').disabled=!L.length||!!editing;
   const p=$('past');p.replaceChildren();if(!L.length)p.append(el('p','No visits logged yet.'));
@@ -365,8 +368,10 @@ function reset(){editing=null;F=blank();$('note').value='';form();sheet()}
 function open(z){oz=z;$('msg').textContent=live?'':'Your log has not loaded, so visits cannot be saved yet.';reset();if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 $('dx').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{oz=0;editing=null});dlg.addEventListener('click',e=>{if(e.target==dlg){const b=dlg.getBoundingClientRect();if(e.clientY<b.top||e.clientX<b.left||e.clientX>b.right||e.clientY>b.bottom)dlg.close()}});
 $('same').onclick=()=>{const v=vs(oz)[0];if(v){for(const k of['l1','l2','l3','does'])F[k]=v[k];form()}};
-$('now').onclick=async()=>{const z=oz,t=$('now');t.disabled=true;try{await DB.doc('zones/z'+z).set({z,tent:!!T[z],now:!hunt(z)})}catch{$('msg').textContent='Could not save that. Try again.'}t.disabled=!live};
-$('tent').onclick=async()=>{const z=oz,pn=near(z);if(pn){dlg.close();setMode('tents');sel=pn.id;tentUI();show(pn);return}const t=$('tent');t.disabled=true;try{await DB.doc('zones/z'+z).set({z,tent:!T[z],...(z in N?{now:N[z]}:{})})}catch{$('msg').textContent='Could not save the tent. Try again.'}t.disabled=!live};
+const zset=(z,p)=>DB.doc('zones/z'+z).set({z,tent:!!T[z],...(z in N?{now:N[z]}:{}),...(D[z]?{down:true}:{}),...p});
+$('down').onclick=async()=>{const z=oz,t=$('down');t.disabled=true;try{await zset(z,{down:!D[z]})}catch{$('msg').textContent='Could not save that. Try again.'}sheet()};
+$('now').onclick=async()=>{const z=oz,t=$('now');t.disabled=true;try{await zset(z,{now:!hunt(z)})}catch{$('msg').textContent='Could not save that. Try again.'}t.disabled=!live};
+$('tent').onclick=async()=>{const z=oz,pn=near(z);if(pn){dlg.close();setMode('tents');sel=pn.id;tentUI();show(pn);return}const t=$('tent');t.disabled=true;try{await zset(z,{tent:!T[z]})}catch{$('msg').textContent='Could not save the tent. Try again.'}t.disabled=!live};
 let saving=false,newId=null;
 $('log').onclick=async()=>{if(saving||!live)return;saving=true;const b=$('log');b.disabled=true;$('msg').textContent='Saving…';
   const z=oz,old=V.find(v=>v.id==editing),id=editing||(newId??=DB.collection('visits').doc().id);
@@ -378,7 +383,7 @@ let DB=null;
 function startLog(db){DB=db;let a=0,b=0,c=0,e1=0,e2=0,e3=0;const up=()=>{live=!!(a&&b&&c&&e1&&e2&&e3);draw();if(!tbusy)tentUI();else pins();if(oz){sheet();form()}};
   const bad=()=>{live=false;say('Your log lost its connection. Reload the page to keep logging.');if(oz){form();$('msg').textContent='Lost the connection. Reload to save.'}};
   db.collection('visits').onSnapshot(q=>{if(q.metadata?.fromCache&&!a)return;a=1;V=q.docs.map(x=>{const d=x.data(),o={id:x.id,z:d.z,at:String(d.at),tent:!!d.tent,note:String(d.note||'')};FIELDS.forEach(([k])=>o[k]=num(d[k]));return o}).sort((x,y)=>Date.parse(y.at)-Date.parse(x.at));up()},bad);
-  db.collection('zones').onSnapshot(q=>{if(q.metadata?.fromCache&&!b)return;b=1;T={};N={};q.docs.forEach(x=>{const d=x.data();if(d.z>0&&d.z<37){T[d.z]=!!d.tent;if(typeof d.now=='boolean')N[d.z]=d.now}});up()},bad);
+  db.collection('zones').onSnapshot(q=>{if(q.metadata?.fromCache&&!b)return;b=1;T={};N={};D={};q.docs.forEach(x=>{const d=x.data();if(d.z>0&&d.z<37){T[d.z]=!!d.tent;if(typeof d.now=='boolean')N[d.z]=d.now;if(d.down===true)D[d.z]=true}});up()},bad);
   db.collection('kills').onSnapshot(q=>{e1=1;K=Object.fromEntries(q.docs.map(x=>[x.id,x.data()]));e1&&live?killUI():up()},bad);
   db.collection('greats').onSnapshot(q=>{e2=1;GO=q.docs.map(x=>({id:x.id,...x.data()})).sort((x,y)=>Date.parse(x.at)-Date.parse(y.at));up()},bad);
   db.collection('prefs').onSnapshot(q=>{e3=1;KP=q.docs.find(x=>x.id=='kills')?.data()||{};up()},bad);
